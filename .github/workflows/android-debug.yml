@@ -2,7 +2,7 @@ name: Android Debug APK
 
 on:
   push:
-    branches: ["main", "feature/fase-10-2-pisos-6-7", "feature/fase-01-regresion"]
+    branches: ["main", "feature/fase-01-regresion"]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ jobs:
     container:
       image: barichello/godot-ci:4.3
     env:
-      EXPECTED_SIGNER_SHA256: "FA:B5:68:33:BD:3B:FA:F7:DB:00:B6:CC:73:C2:9D:36:DA:C6:AB:29:E6:56:65:07:9F:E8:B4:F2:B0:92:87:8A"
+      EXPECTED_SIGNER_SHA256: "82:55:EF:06:5D:75:7D:33:79:3F:ED:B0:21:5D:1F:B3:EC:F5:B3:8A:4F:8A:CC:30:15:A1:F0:88:09:88:55:D8"
 
     steps:
       - name: Checkout repository
@@ -64,57 +64,34 @@ jobs:
           fi
           grep -q "BASELINE PASS:" build/ci/godot-baseline-tests.log
 
-      - name: Restore original Android signing key from private backup
-        id: private_signing_key
+      - name: Restore and verify permanent signing key
         shell: bash
         env:
-          ISMAEL_KEYSTORE_BASE64: ${{ secrets.ISMAEL_KEYSTORE_BASE64 }}
+          ISMAEL_SIGNING_BUNDLE: ${{ secrets.ISMAEL_SIGNING_BUNDLE }}
         run: |
           set -euo pipefail
-          if [ -z "$ISMAEL_KEYSTORE_BASE64" ]; then
-            echo 'restored=false' >> "$GITHUB_OUTPUT"
-            echo 'No private signing backup configured; checking legacy cache.'
-            exit 0
+          if [ -z "$ISMAEL_SIGNING_BUNDLE" ]; then
+            echo 'ERROR: Configure repository secret ISMAEL_SIGNING_BUNDLE before exporting.'
+            exit 1
+          fi
+          if [[ "$ISMAEL_SIGNING_BUNDLE" != *:* ]]; then
+            echo 'ERROR: Invalid signing bundle format.'
+            exit 1
           fi
           umask 077
-          mkdir -p build/ci
-          printf '%s' "$ISMAEL_KEYSTORE_BASE64" | base64 --decode > build/ci/debug.keystore.tmp
-          test -s build/ci/debug.keystore.tmp
-          mv build/ci/debug.keystore.tmp build/ci/debug.keystore
-          echo 'restored=true' >> "$GITHUB_OUTPUT"
-
-      - name: Restore persistent Android signing key
-        if: steps.private_signing_key.outputs.restored != 'true'
-        uses: actions/cache/restore@v4
-        with:
-          path: build/ci/debug.keystore
-          key: binding-of-ismael-debug-keystore-v1
-
-      - name: Verify persistent signing key
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ ! -s build/ci/debug.keystore ]; then
-            echo "ERROR: Persistent Android signing key is missing."
-            echo "Restore the original keystore using the repository secret ISMAEL_KEYSTORE_BASE64." 
-            echo "Refusing to generate a new key because that would break APK updates."
-            exit 1
-          fi
-
-          ACTUAL_SHA256="$(keytool -list -v \
-            -keystore build/ci/debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' \
-            | head -n 1)"
-
-          echo "Expected signer: $EXPECTED_SIGNER_SHA256"
-          echo "Actual signer:   $ACTUAL_SHA256"
-
+          export ISMAEL_STOREPASS="${ISMAEL_SIGNING_BUNDLE%%:*}"
+          echo "::add-mask::$ISMAEL_STOREPASS"
+          KEYSTORE_PATH="$RUNNER_TEMP/ismael-permanent.jks"
+          printf '%s' "${ISMAEL_SIGNING_BUNDLE#*:}" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          ACTUAL_SHA256="$(keytool -J-Duser.language=en -J-Duser.country=US -list -v \
+            -keystore "$KEYSTORE_PATH" -storepass:env ISMAEL_STOREPASS -alias ismael \
+            | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1)"
           if [ "$ACTUAL_SHA256" != "$EXPECTED_SIGNER_SHA256" ]; then
-            echo "ERROR: Signing key fingerprint changed. Refusing to build."
+            echo 'ERROR: Signing certificate mismatch. Export blocked.'
             exit 1
           fi
+          echo "Verified signer: $ACTUAL_SHA256"
 
       - name: Set monotonic Android version code
         shell: bash
@@ -127,16 +104,20 @@ jobs:
 
       - name: Export signed debug APK
         shell: bash
+        env:
+          ISMAEL_SIGNING_BUNDLE: ${{ secrets.ISMAEL_SIGNING_BUNDLE }}
         run: |
           set -euo pipefail
           mkdir -p build/android
-          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$PWD/build/ci/debug.keystore"
-          export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
-          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
-          godot --headless --verbose --export-debug "Android Debug" build/android/Binding-of-Ismael-debug.apk 2>&1 | tee build/ci/godot-export.log
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/ismael-permanent.jks"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER="ismael"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="${ISMAEL_SIGNING_BUNDLE%%:*}"
+          echo "::add-mask::$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD"
+          unset ISMAEL_SIGNING_BUNDLE
+          godot --headless --export-debug "Android Debug" build/android/Binding-of-Ismael-Next.apk 2>&1 | tee build/ci/godot-export.log
           if grep -Eiq "SCRIPT ERROR|Parse Error|Failed to load script" build/ci/godot-export.log; then
             echo "Godot export contained script errors"
-            rm -f build/android/Binding-of-Ismael-debug.apk
+            rm -f build/android/Binding-of-Ismael-Next.apk
             exit 1
           fi
 
@@ -144,9 +125,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s build/android/Binding-of-Ismael-debug.apk
+          test -s build/android/Binding-of-Ismael-Next.apk
 
-          APK_SHA256="$(keytool -printcert -jarfile build/android/Binding-of-Ismael-debug.apk \
+          APK_SHA256="$(keytool -printcert -jarfile build/android/Binding-of-Ismael-Next.apk \
             | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' \
             | head -n 1)"
 
@@ -159,10 +140,15 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Binding-of-Ismael-debug-apk
-          path: build/android/Binding-of-Ismael-debug.apk
+          name: Binding-of-Ismael-Next-apk
+          path: build/android/Binding-of-Ismael-Next.apk
           if-no-files-found: error
           retention-days: 3
+
+      - name: Remove temporary signing key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/ismael-permanent.jks"
 
       - name: Upload QA logs (never the signing key)
         if: always()
