@@ -97,6 +97,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Never replace the original installation with the new signing identity.
+          grep -Fx 'package/unique_name="com.loloscarprr.bindingofismael.next"' export_presets.cfg
           AUTO_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))
           sed -i -E "s/^version\/code=.*/version\/code=${AUTO_VERSION_CODE}/" export_presets.cfg
           echo "Android versionCode=${AUTO_VERSION_CODE}"
@@ -127,7 +129,7 @@ jobs:
           set -euo pipefail
           test -s build/android/Binding-of-Ismael-Next.apk
 
-          APK_SHA256="$(keytool -printcert -jarfile build/android/Binding-of-Ismael-Next.apk \
+          APK_SHA256="$(keytool -J-Duser.language=en -J-Duser.country=US -printcert -jarfile build/android/Binding-of-Ismael-Next.apk \
             | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' \
             | head -n 1)"
 
