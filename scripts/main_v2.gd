@@ -350,21 +350,32 @@ func _input(event: InputEvent) -> void:
 	super._input(event)
 
 func _route_minimap_input(event: InputEvent) -> bool:
+	# Android emula un clic de ratón a partir del primer dedo. Solo el
+	# ScreenTouch debe alternar el mapa; el MouseButton emulado no es otro clic.
+	if event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return false
+	# Liberar el dedo incluso si se entró en modo edición entre press y release.
+	if event is InputEventScreenTouch and not event.pressed and event.index == _minimap_touch_id:
+		_minimap_touch_id = -1
+		return true
 	if _game_over or _run_complete or _editing_controls:
 		return false
 	if not is_instance_valid(minimap_touch_zone):
 		return false
-	var map_rect := Rect2(minimap_touch_zone.position,minimap_touch_zone.size)
+	var map_rect := minimap_touch_zone.get_global_rect()
 	if event is InputEventScreenTouch:
-		if event.index == _minimap_touch_id:
-			if not event.pressed:
-				_minimap_touch_id = -1
-			return true
 		if not event.pressed:
 			return false
+		# Una nueva pulsación con el mismo ID puede seguir a una interrupción
+		# del sistema que no entregó el release anterior.
+		if event.index == _minimap_touch_id:
+			_minimap_touch_id = -1
 		if _touch_belongs_to_stick(event.index,event.position):
 			return false
 		if map_rect.has_point(event.position):
+			# Un segundo dedo sobre el mapa no debe robar la captura del primero.
+			if _minimap_touch_id >= 0:
+				return true
 			_minimap_touch_id = event.index
 			_toggle_minimap()
 			return true
