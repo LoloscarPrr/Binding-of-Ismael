@@ -156,7 +156,7 @@ func _navigate(target: String) -> void:
 		buttons[0].text = "CONTINUAR DESCENSO" if _started else "COMENZAR DESCENSO"
 	match target:
 		"inicio":
-			_heading.text = "BINDING OF ISMAEL"
+			_heading.text = "ISMAEL: THE HOLLOW BELOW"
 			_subheading.text = "SIETE PISOS · CINCO SELLOS · TRES DESTINOS"
 		"pausa":
 			_heading.text = "DESCENSO INTERRUMPIDO"

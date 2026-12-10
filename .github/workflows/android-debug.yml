@@ -116,10 +116,10 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="${ISMAEL_SIGNING_BUNDLE%%:*}"
           echo "::add-mask::$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD"
           unset ISMAEL_SIGNING_BUNDLE
-          godot --headless --export-debug "Android Debug" build/android/Binding-of-Ismael-Next.apk 2>&1 | tee build/ci/godot-export.log
+          godot --headless --export-debug "Android Debug" build/android/Ismael-The-Hollow-Below.apk 2>&1 | tee build/ci/godot-export.log
           if grep -Eiq "SCRIPT ERROR|Parse Error|Failed to load script" build/ci/godot-export.log; then
             echo "Godot export contained script errors"
-            rm -f build/android/Binding-of-Ismael-Next.apk
+            rm -f build/android/Ismael-The-Hollow-Below.apk
             exit 1
           fi
 
@@ -127,9 +127,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s build/android/Binding-of-Ismael-Next.apk
+          test -s build/android/Ismael-The-Hollow-Below.apk
 
-          APK_SHA256="$(keytool -J-Duser.language=en -J-Duser.country=US -printcert -jarfile build/android/Binding-of-Ismael-Next.apk \
+          APK_SHA256="$(keytool -J-Duser.language=en -J-Duser.country=US -printcert -jarfile build/android/Ismael-The-Hollow-Below.apk \
             | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' \
             | head -n 1)"
 
@@ -142,8 +142,8 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Binding-of-Ismael-Next-apk
-          path: build/android/Binding-of-Ismael-Next.apk
+          name: Ismael-The-Hollow-Below-apk
+          path: build/android/Ismael-The-Hollow-Below.apk
           if-no-files-found: error
           retention-days: 3
 
