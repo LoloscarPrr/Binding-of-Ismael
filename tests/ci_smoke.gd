@@ -398,6 +398,14 @@ func _test_minimap_multitouch_with_held_stick() -> void:
 	map_press.pressed = true
 	_assert(ui._route_minimap_input(map_press),"El segundo dedo no abre el mapa")
 	_assert(bool(ui.get("_minimap_expanded")),"El mapa sigue cerrado")
+	# Un toque Android puede producir también un clic emulado. No alternarlo dos veces.
+	var emulated_click = InputEventMouseButton.new()
+	emulated_click.device = InputEvent.DEVICE_ID_EMULATION
+	emulated_click.button_index = MOUSE_BUTTON_LEFT
+	emulated_click.position = map_press.position
+	emulated_click.pressed = true
+	_assert(not ui._route_minimap_input(emulated_click),"El mapa procesa un clic emulado duplicado")
+	_assert(bool(ui.get("_minimap_expanded")),"El clic emulado cerró el mapa inmediatamente")
 	_assert(int(left.get("_touch_id")) == 0,"Abrir mapa soltó movimiento")
 	_assert(Vector2(left.get("_target_value")).is_equal_approx(original),"Abrir mapa modificó el joystick")
 	var map_drag = InputEventScreenDrag.new()
@@ -432,6 +440,20 @@ func _test_minimap_multitouch_with_held_stick() -> void:
 	_assert(not bool(ui.get("_minimap_expanded")),"El mapa no se contrajo")
 	_assert(int(left.get("_touch_id")) == 0,"Cerrar el mapa soltó movimiento")
 	_assert(int(right.get("_touch_id")) == 2,"Cerrar el mapa soltó disparo")
+	# Un clic físico de escritorio sigue funcionando cuando no es emulado.
+	var close_release = InputEventScreenTouch.new()
+	close_release.index = 3
+	close_release.position = close_map.position
+	close_release.pressed = false
+	_assert(ui._route_minimap_input(close_release),"No se liberó el último toque")
+	var physical_click = InputEventMouseButton.new()
+	physical_click.device = 0
+	physical_click.button_index = MOUSE_BUTTON_LEFT
+	physical_click.position = map_press.position
+	physical_click.pressed = true
+	_assert(ui._route_minimap_input(physical_click),"El clic físico no abre el mapa")
+	_assert(bool(ui.get("_minimap_expanded")),"El clic físico no expandió el mapa")
+	_assert(int(left.get("_touch_id")) == 0 and int(right.get("_touch_id")) == 2,"El clic alteró los joysticks")
 
 	left.free()
 	right.free()

@@ -1,4 +1,6 @@
-# Binding of Ismael
+# Ismael: The Hollow Below
+
+Anteriormente Binding of Ismael. La identidad Android `com.loloscarprr.bindingofismael.next`, la firma permanente y el nombre interno del proyecto Godot se conservan para evitar incompatibilidades con los datos existentes.
 
 Prototipo roguelike 2D para Android inspirado en la estructura de los *twin-stick dungeon shooters*: salas cerradas, combate, proyectiles, enemigos, objetos y progresión por pisos.
 
@@ -25,7 +27,7 @@ Prototipo roguelike 2D para Android inspirado en la estructura de los *twin-stic
 - Pickups de corazón, moneda, bomba y llave.
 - Recompensas de movimiento, cadencia, vida, curación, velocidad de proyectil y daño.
 - Siete pisos jugables y reinicio del recorrido al ganar o perder.
-- GitHub Actions genera un APK debug instalable en cada push a `main`.
+- GitHub Actions genera un APK debug instalable tras superar las pruebas.
 
 ## Arquitectura v2
 
@@ -65,7 +67,7 @@ export_presets.cfg
 
 ## APK de prueba
 
-Cada push a `main` ejecuta el workflow **Android Debug APK**. Cuando termina correctamente, el artifact se publica como `Binding-of-Ismael-debug-apk` durante tres días.
+El workflow **Android Debug APK** publica el APK firmado como `Ismael-The-Hollow-Below-apk` durante tres días. Instalar como actualización de Next, sin desinstalar.
 
 ## Principio de control
 
