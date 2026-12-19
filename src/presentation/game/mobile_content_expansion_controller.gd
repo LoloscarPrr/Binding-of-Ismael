@@ -1132,8 +1132,8 @@ func _on_pickup_collected(kind: String) -> void:
 
 func _update_minimap() -> void:
 	if _floor_mutator == "velo" and not _map_reveal_active:
-		if is_instance_valid(minimap_label):
-			minimap_label.text = "◈ VELO\nMAPA SILENCIADO"
+		if is_instance_valid(isaac_minimap):
+			isaac_minimap.show_veil()
 		return
 	super._update_minimap()
 

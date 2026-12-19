@@ -18,6 +18,7 @@ const VIOLET := Color(0.76,0.55,0.90,1.0)
 var dungeon: IsmaelDungeonMap
 var current_cell := Vector2i.ZERO
 var expanded := false
+var veiled := false
 var _flash_age := 0.0
 var _draw_elapsed := 0.0
 
@@ -37,8 +38,15 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func show_map(map_ref: IsmaelDungeonMap, player_cell: Vector2i) -> void:
+	veiled = false
 	dungeon = map_ref
 	current_cell = player_cell
+	queue_redraw()
+
+func show_veil() -> void:
+	# Nunca conservar el mapa del piso anterior bajo el Velo.
+	veiled = true
+	dungeon = null
 	queue_redraw()
 
 func set_expanded(value: bool) -> void:
@@ -76,6 +84,9 @@ static func connection_exists(map_ref: IsmaelDungeonMap, from_cell: Vector2i, to
 	return map_ref != null and map_ref.has_room(from_cell) and map_ref.has_room(to_cell) and map_ref.is_discovered(from_cell) and map_ref.is_discovered(to_cell) and absi(from_cell.x-to_cell.x)+absi(from_cell.y-to_cell.y) == 1
 
 func _draw() -> void:
+	if veiled:
+		_draw_veil()
+		return
 	if dungeon == null or size.x < 70.0 or size.y < 60.0:
 		return
 	var visible := visible_cells(dungeon)
@@ -242,6 +253,16 @@ func _draw_symbol(symbol: String,center: Vector2,color: Color,radius: float) -> 
 	var font_size := maxi(12,int(radius*2.6))
 	var width := font.get_string_size(symbol,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
 	draw_string(font,center+Vector2(-width*0.5,float(font_size)*0.34),symbol,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)
+
+func _draw_veil() -> void:
+	var panel := Rect2(Vector2(2,2),size-Vector2(4,4))
+	var font := ThemeDB.fallback_font
+	var middle := size.y*0.5
+	draw_rect(panel,Color(0.06,0.05,0.08,0.90 if expanded else 0.62))
+	_draw_corner_lines(panel)
+	draw_string(font,Vector2(0,middle-5.0),"VELO",HORIZONTAL_ALIGNMENT_CENTER,size.x,20,GOLD)
+	var hint := "Encuentra un mapa para revelar el piso" if expanded else "Mapa oculto"
+	draw_string(font,Vector2(0,middle+20.0),hint,HORIZONTAL_ALIGNMENT_CENTER,size.x,15,SELECTED)
 
 func _draw_legend() -> void:
 	var baseline := size.y-16.0

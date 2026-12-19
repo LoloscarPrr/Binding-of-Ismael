@@ -2,7 +2,7 @@ name: Android Debug APK
 
 on:
   push:
-    branches: ["main", "feature/fase-01-regresion"]
+    branches: ["main", "feature/fase-01-regresion", "feature/hollow-visual-pilot"]
   workflow_dispatch:
 
 permissions:
@@ -64,6 +64,19 @@ jobs:
           fi
           grep -q "BASELINE PASS:" build/ci/godot-baseline-tests.log
 
+      - name: Check playable pilot and touch input in both landscape layouts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for layout in standard wide; do
+            log="build/ci/godot-pilot-$layout.log"
+            XDG_DATA_HOME="$RUNNER_TEMP/profile-$layout" timeout 90 godot --headless --path . --fixed-fps 60 --script res://tests/ci_pilot.gd -- "--$layout" 2>&1 | tee "$log"
+            if grep -Eiq "SCRIPT ERROR|Parse Error|Failed to load script|PILOT FAIL" "$log"; then
+              exit 1
+            fi
+            grep -q "PILOT PASS:" "$log"
+          done
+
       - name: Restore and verify permanent signing key
         shell: bash
         env:
@@ -99,7 +112,8 @@ jobs:
           set -euo pipefail
           # Never replace the original installation with the new signing identity.
           grep -Fx 'package/unique_name="com.loloscarprr.bindingofismael.next"' export_presets.cfg
-          AUTO_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))
+          # Keep the pilot line ahead of the installed Next release (100412) even on older CI counters.
+          AUTO_VERSION_CODE=$((100100 + GITHUB_RUN_NUMBER))
           sed -i -E "s/^version\/code=.*/version\/code=${AUTO_VERSION_CODE}/" export_presets.cfg
           echo "Android versionCode=${AUTO_VERSION_CODE}"
           grep -E '^version/(code|name)=' export_presets.cfg

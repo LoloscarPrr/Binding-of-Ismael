@@ -45,7 +45,9 @@ func _draw() -> void:
 		_draw_anomaly_floor_mark()
 	elif room_kind == "supersecreta":
 		_draw_secret_crypt_mark()
-	_draw_ismael_sigil()
+	# En el piloto la marca ya está grabada en las baldosas.
+	if floor_index != 1 or room_kind != "inicio":
+		_draw_ismael_sigil()
 	_draw_debris()
 	_draw_props()
 	_draw_deep_floor_details()
