@@ -112,8 +112,7 @@ jobs:
           set -euo pipefail
           # Never replace the original installation with the new signing identity.
           grep -Fx 'package/unique_name="com.loloscarprr.bindingofismael.next"' export_presets.cfg
-          # Keep the pilot line ahead of the installed Next release (100412) even on older CI counters.
-          AUTO_VERSION_CODE=$((100100 + GITHUB_RUN_NUMBER))
+          AUTO_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))
           sed -i -E "s/^version\/code=.*/version\/code=${AUTO_VERSION_CODE}/" export_presets.cfg
           echo "Android versionCode=${AUTO_VERSION_CODE}"
           grep -E '^version/(code|name)=' export_presets.cfg
