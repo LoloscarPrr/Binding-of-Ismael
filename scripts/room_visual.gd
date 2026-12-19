@@ -100,6 +100,8 @@ func _void_color() -> Color:
 		_: return Color(0.014,0.009,0.007)
 
 func _floor_palette() -> Dictionary:
+	if floor_index == 1 and room_kind == "inicio":
+		return {"floor":Color("#37343a"),"wall":Color("#302d32"),"wall_dark":Color("#16151a"),"trim":Color("#6b5846"),"highlight":Color("#746b63"),"light":Color("#d9a15c")}
 	match clampi(floor_index,1,7):
 		1: return {"floor":Color(0.185,0.145,0.116),"wall":Color(0.10,0.073,0.058),"wall_dark":Color(0.052,0.040,0.035),"trim":Color(0.26,0.18,0.12),"highlight":Color(0.20,0.145,0.105),"light":Color(1.0,0.48,0.12)}
 		2: return {"floor":Color(0.115,0.145,0.115),"wall":Color(0.075,0.105,0.080),"wall_dark":Color(0.035,0.055,0.040),"trim":Color(0.18,0.28,0.18),"highlight":Color(0.14,0.22,0.14),"light":Color(0.78,0.70,0.28)}
@@ -126,6 +128,9 @@ func _floor_color() -> Color:
 	return color
 
 func _draw_floor() -> void:
+	if floor_index == 1 and room_kind == "inicio":
+		_draw_hollow_pilot_floor()
+		return
 	var base := _floor_color()
 	draw_rect(room_rect,base)
 	var cols := 9
@@ -168,7 +173,7 @@ func _draw_room_markings() -> void:
 			var left_mark := room_rect.position+room_rect.size*Vector2(0.37,0.54)
 			var right_mark := room_rect.position+room_rect.size*Vector2(0.63,0.54)
 			for mark: Vector2 in [left_mark,right_mark]:
-				draw_ellipse(mark+Vector2(0,8),Vector2(76,22),Color(0.0,0.0,0.0,0.16))
+				_draw_ellipse_shape(mark+Vector2(0,8),Vector2(76,22),Color(0.0,0.0,0.0,0.16))
 				draw_arc(mark,48.0,0.0,TAU,32,Color(0.62,0.48,0.22,0.17),3.0)
 		"jefe":
 			draw_circle(center,72.0,Color(0.38,0.02,0.025,0.11))
@@ -413,7 +418,7 @@ func _draw_props() -> void:
 	]
 	for i in range(points.size()):
 		var p: Vector2 = points[i]
-		draw_ellipse(p+Vector2(4,9),Vector2(18,7),Color(0,0,0,0.34))
+		_draw_ellipse_shape(p+Vector2(4,9),Vector2(18,7),Color(0,0,0,0.34))
 		if i%2==0:
 			draw_circle(p,15.0,Color(0.16,0.14,0.13))
 			draw_arc(p,15.0,PI,TAU,16,Color(0.35,0.29,0.22),3.0)
@@ -439,7 +444,7 @@ func _draw_props() -> void:
 	if room_kind=="tienda":
 		for ratio in [0.31,0.50,0.69]:
 			var p := room_rect.position+room_rect.size*Vector2(ratio,0.68)
-			draw_ellipse(p+Vector2(0,6),Vector2(45,11),Color(0,0,0,0.24))
+			_draw_ellipse_shape(p+Vector2(0,6),Vector2(45,11),Color(0,0,0,0.24))
 			draw_circle(p,4.0,Color(0.84,0.57,0.15,0.78))
 	if room_kind=="jefe":
 		for side in [-1.0,1.0]:
@@ -534,9 +539,44 @@ func _draw_edge_shadows() -> void:
 	draw_rect(Rect2(room_rect.position,Vector2(depth,room_rect.size.y)),Color(0,0,0,0.12))
 	draw_rect(Rect2(Vector2(room_rect.end.x-depth,room_rect.position.y),Vector2(depth,room_rect.size.y)),Color(0,0,0,0.12))
 
-func draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
+func _draw_ellipse_shape(center: Vector2, radii: Vector2, color: Color) -> void:
 	var points := PackedVector2Array()
 	for i in range(24):
 		var angle := TAU*float(i)/24.0
 		points.append(center+Vector2(cos(angle)*radii.x,sin(angle)*radii.y))
 	draw_colored_polygon(points,color)
+
+# Piloto visual: la cámara inicial conserva las mismas dimensiones, accesos y colisiones.
+# La piedra, juntas y grietas son exclusivamente decorativas.
+func _draw_hollow_pilot_floor() -> void:
+	var base := Color("#37343a")
+	draw_rect(room_rect,Color("#26232a"))
+	var tile_size := Vector2(76.0,58.0)
+	var rows := ceili(room_rect.size.y/tile_size.y)
+	var cols := ceili(room_rect.size.x/tile_size.x)+1
+	for row in range(rows):
+		var offset := tile_size.x*0.5 if row%2==1 else 0.0
+		for col in range(cols):
+			var p := room_rect.position+Vector2(col*tile_size.x-offset,row*tile_size.y)
+			var tile := Rect2(p,tile_size).intersection(room_rect)
+			if tile.size.x < 6.0 or tile.size.y < 6.0:
+				continue
+			var variation := float(posmod(col*17+row*23+room_index*3,7))/105.0
+			var face := tile.grow(-2.0)
+			draw_rect(face,base.lightened(variation) if (col+row)%2==0 else base.darkened(variation))
+			draw_rect(Rect2(face.position+Vector2(2,2),Vector2(face.size.x-4,2)),Color("#59535a"))
+			draw_rect(Rect2(Vector2(face.position.x+2,face.end.y-4),Vector2(face.size.x-4,2)),Color("#252229"))
+			if posmod(col*11+row*7,9)==0 and face.size.x>32 and face.size.y>30:
+				var q := face.position+face.size*0.40
+				draw_polyline(PackedVector2Array([q+Vector2(-11,-7),q+Vector2(-4,-7),q+Vector2(-4,1),q+Vector2(5,1),q+Vector2(5,9)]),Color("#252229"),2.0)
+	var edge := room_rect.grow(-10.0)
+	draw_rect(edge,Color("#74604c"),false,3.0)
+	draw_rect(edge.grow(-5.0),Color("#4d4545"),false,2.0)
+	# Motivo quebrado de la marca del Hueco; poco contraste para que no parezca un peligro.
+	var center := room_rect.get_center()
+	var ink := Color(0.65,0.51,0.34,0.22)
+	draw_arc(center,78.0,-PI*0.85,PI*0.2,24,ink,4.0)
+	draw_arc(center,78.0,PI*0.35,PI*1.02,18,ink,4.0)
+	draw_line(center+Vector2(0,-44),center+Vector2(0,42),ink,4.0)
+	draw_line(center+Vector2(-13,24),center+Vector2(0,42),ink,4.0)
+	draw_line(center+Vector2(13,24),center+Vector2(0,42),ink,4.0)
